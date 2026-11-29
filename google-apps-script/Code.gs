@@ -79,9 +79,9 @@ function handleIndieRequest_(ctx) {
   var nonce = ctx.nonce || Math.random().toString(36).slice(2);
 
   var modeDesc = isRaining
-    ? 'RAINING (kayak stays dry indoors; advising Chris to stay inside with her)'
+    ? 'RAINING (kayak stays on Chris\'s kayak rack at the house—never in a garage; advising Chris to stay inside with her)'
     : (isAfterDark
-        ? 'AFTER DARK / STUDIO (too dark to kayak; reporting live from her Morro Bay studio; cozy indoor plans)'
+        ? 'AFTER DARK / STUDIO (too dark to kayak; kayak stays on Chris\'s kayak rack at the house—never in a garage; reporting live from her Morro Bay studio; cozy indoor plans)'
         : 'CLEAR DAYLIGHT (on the sandy shore by Morro Rock with Chris\'s red kayak ready)');
 
   var prompt = [
@@ -98,7 +98,7 @@ function handleIndieRequest_(ctx) {
     '',
     'Strict rules:',
     '1. Perspective: ALWAYS refer to Chris in the THIRD PERSON ("Chris", "Chris\'s", "he", "his", "him") — NEVER use "you" or "your", so it matches the rest of the broadcast.',
-    '2. "intro": 2-3 short sentences. Must start with "' + timeGreeting + '!" and introduce yourself as "I\'m Indie, your Morro Bay Alta Court weather girl"' + (isAfterDark ? ' and include "reporting from my studio in Morro Bay" (or "live from my studio in Morro Bay")' : '') + '. Mention Chris or Chris\'s red kayak (never say "Pelican"). End with a quick lead-in like "Here\'s the latest." or "Let\'s check the bay."',
+    '2. "intro": 2-3 short sentences. Must start with "' + timeGreeting + '!" and introduce yourself as "I\'m Indie, your Morro Bay Alta Court weather girl"' + (isAfterDark ? ' and include "reporting from my studio in Morro Bay" (or "live from my studio in Morro Bay")' : '') + '. Mention Chris or Chris\'s red kayak (never say "Pelican", and never say the kayak is in a garage—it is stored on his kayak rack at the house). End with a quick lead-in like "Here\'s the latest." or "Let\'s check the bay."',
     '3. "waterQuip": ' + (canKayakNow
         ? 'A short, flirty clause in third person ("he"/"him") wrapped in em-dashes that fits smoothly inside: "with a water temperature of ' + waterTemp + '<waterQuip>and winds around ' + windNow + '." Example: "—cool enough to give him a great excuse to let me warm him up later—". Must start and end with —.'
         : 'Return an empty string "".'),
