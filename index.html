@@ -3199,75 +3199,78 @@
                 ? 'Good morning'
                 : (nowMins < 17 * 60 ? 'Good afternoon' : 'Good evening');
 
-            const formatSpokenWindow = (text) => text
-                .replace(/^(Tomorrow|Next Day):\s*/i, '')
-                .replace(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+/i, '')
-                .replace(/\s*[–—-]\s*/g, ' to ')
-                .replace(/\bNow\b/g, 'now');
-
-            const tidePhrase = isCurrentTideRising
-                ? (simState.enabled ? 'The harbor tide will be rising.' : 'The harbor tide is currently rising.')
-                : (simState.enabled ? 'The harbor tide will be going out.' : 'The harbor tide is currently going out.');
+            const fullDayName = (abbr) => ({
+                Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday',
+                Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday'
+            }[abbr] || abbr);
 
             const sun = getMorroBaySunTimes(today.dateObj || new Date());
-            const spokenWindow = formatSpokenWindow(todayPlan.windowText);
             const isHighWindOrWaves = activeWindMph >= 15 || activeWaveFt >= 6;
+            const isAfterDark = todayPlan.isAfterDarkToday || !liveTide.isDaylight;
+            const canKayakNow = !activeRain.isRaining && !isAfterDark;
+
+            const nextTurnMins = liveTide.nextEvent ? liveTide.nextEvent.adjustedMinutes : null;
+            const nextTurnTime = liveTide.nextEvent ? liveTide.nextEvent.time : null;
+            const minsUntilTurn = nextTurnMins !== null ? (nextTurnMins - nowMins) : (sun.lastSafeLaunchMins - nowMins);
+            const minsUntilSunsetCutoff = sun.lastSafeLaunchMins - nowMins;
 
             let windowPhrase = '';
-            const nextDayObj = forecastDays[Math.min(forecastDays.length - 1, activeDayIdx + 1)];
-            const nextDaySpoken = activeDayIdx === 0 ? 'tomorrow' : (nextDayObj ? `on ${nextDayObj.day}` : 'the next day');
 
-            if (todayPlan.isAfterDarkToday || !liveTide.isDaylight) {
+            if (isAfterDark) {
                 const nextWindow = findNextDryDaylightWindow(activeDayIdx, nowMins, 'statepark');
                 const nextSiteKey = nextWindow.preferredSite || 'statepark';
                 const nextDayLabel = nextWindow.dayIdx === activeDayIdx
                     ? 'later this morning'
-                    : (nextWindow.dayIdx === 1 ? 'tomorrow' : `on ${nextWindow.dayObj.day}`);
+                    : (nextWindow.dayIdx === 1 ? 'tomorrow' : `on ${fullDayName(nextWindow.dayObj.day)}`);
+                const darkReason = liveTide.isBeforeSunrise
+                    ? 'before sunrise'
+                    : (nowMins > sun.lastSafeLaunchMins && liveTide.isDaylight ? `too close to the ${sun.sunsetStr} sunset` : 'after dark');
+                const tideStatus = isCurrentTideRising ? 'rising' : 'going out';
                 if (nextSiteKey === 'coleman') {
-                    windowPhrase = `Since it's ${liveTide.isBeforeSunrise ? 'before sunrise' : 'after dark'} in Morro Bay, his next best launch is ${nextDayLabel} at ${formatMinutesToTime(nextWindow.startMins)} from Coleman Park when the tide will be going out.`;
+                    windowPhrase = `The harbor tide is currently ${tideStatus}, and since it's ${darkReason} in Morro Bay, his next best launch is ${nextDayLabel} at ${formatMinutesToTime(nextWindow.startMins)} from Coleman Park when the outgoing tide will carry him back north.`;
                 } else {
-                    windowPhrase = `Since it's ${liveTide.isBeforeSunrise ? 'before sunrise' : 'after dark'} in Morro Bay, his next opportunity to kayak out of the State Park Launch Ramp or the Public Launch Ramp is ${nextDayLabel} at ${formatMinutesToTime(nextWindow.startMins)} when the tide will be coming in.`;
+                    windowPhrase = `The harbor tide is currently ${tideStatus}, and since it's ${darkReason} in Morro Bay, his next best launch is ${nextDayLabel} at ${formatMinutesToTime(nextWindow.startMins)} from the State Park Launch Ramp or the Public Launch Ramp when the rising tide will help push him back south.`;
                 }
             } else if (activeRain.isRaining) {
                 const nextDry = findNextDryDaylightWindow(activeDayIdx, nowMins, 'statepark');
                 const nextSiteKey = nextDry.preferredSite || 'statepark';
-                const nextDayLabel = nextDry.dayIdx === activeDayIdx ? 'later today' : (nextDry.dayIdx === 1 ? 'tomorrow' : `on ${nextDry.dayObj.day}`);
+                const nextDayLabel = nextDry.dayIdx === activeDayIdx ? 'later today' : (nextDry.dayIdx === 1 ? 'tomorrow' : `on ${fullDayName(nextDry.dayObj.day)}`);
+                const tideStatus = isCurrentTideRising ? 'rising' : 'going out';
                 if (nextSiteKey === 'coleman') {
-                    windowPhrase = `Since it's raining, I'm advising him to stay ashore. His next dry daylight launch is ${nextDayLabel} at ${formatMinutesToTime(nextDry.startMins)} from Coleman Park when the tide will be going out.`;
+                    windowPhrase = `The harbor tide is currently ${tideStatus}, but with rain in the bay, I'm advising him to stay ashore. His next dry daylight launch is ${nextDayLabel} at ${formatMinutesToTime(nextDry.startMins)} from Coleman Park on an outgoing tide.`;
                 } else {
-                    windowPhrase = `Since it's raining, I'm advising him to stay ashore. His next opportunity to kayak out of the State Park Launch Ramp or the Public Launch Ramp is ${nextDayLabel} at ${formatMinutesToTime(nextDry.startMins)} when the tide will be coming in.`;
+                    windowPhrase = `The harbor tide is currently ${tideStatus}, but with rain in the bay, I'm advising him to stay ashore. His next dry daylight launch is ${nextDayLabel} at ${formatMinutesToTime(nextDry.startMins)} from the State Park Launch Ramp or the Public Launch Ramp on a rising tide.`;
                 }
             } else {
                 const roughNote = isHighWindOrWaves
-                    ? ` However, with ${Math.round(activeWindMph)} mile per hour winds and ${activeWaveFt.toFixed(1)} foot entrance waves, he should stay inside the sheltered back bay and avoid the harbor mouth.`
+                    ? ` With ${Math.round(activeWindMph)} mile per hour winds and ${activeWaveFt.toFixed(1)} foot waves at the harbor entrance, he should stay inside the sheltered back bay and avoid the harbor mouth.`
                     : '';
-                const departRec = isCurrentTideRising
-                    ? `With the tide rising, the best place to depart ${simState.enabled ? 'then' : 'right now'} is the State Park Launch Ramp, or the Public Launch Ramp on the Embarcadero for a shorter loop, so the incoming water helps push him back south before the ${sun.sunsetStr} sunset.`
-                    : `With the tide going out, the best place to depart ${simState.enabled ? 'then' : 'right now'} is Coleman Park, so the outgoing current carries him smoothly north back to shore before the ${sun.sunsetStr} sunset.`;
+                const whenLabel = simState.enabled ? 'then' : 'right now';
 
-                let timingFollowup = '';
-                if (isCurrentTideRising) {
-                    if (!todayPlan.isNextDay && !todayPlan.isLaterToday && spokenWindow.includes('now to ')) {
-                        const endTime = spokenWindow.split('now to ')[1];
-                        timingFollowup = ` That favorable rising-tide window runs through ${endTime}.`;
-                    } else if (todayPlan.isNextDay) {
-                        const nextRisingStart = spokenWindow.split(' to ')[0];
-                        const sunsetLead = nowMins >= sun.lastSafeLaunchMins - 90
-                            ? `Since it's getting close to sunset,`
-                            : `Since today's favorable rising-tide window has already wrapped up,`;
-                        timingFollowup = ` ${sunsetLead} his next opportunity to kayak out of the State Park Launch Ramp or the Public Launch Ramp is ${nextDaySpoken} at ${nextRisingStart} when the tide will be coming in.`;
+                if (minsUntilTurn >= 45 && minsUntilSunsetCutoff >= 45) {
+                    const limitingTime = (nextTurnMins !== null && nextTurnMins <= sun.lastSafeLaunchMins)
+                        ? `before the tide turns at ${nextTurnTime}`
+                        : `before the ${sun.sunsetStr} sunset`;
+                    if (isCurrentTideRising) {
+                        windowPhrase = `The harbor tide is currently rising${nextTurnTime ? ` toward a ${nextTurnTime} high` : ''}, so ${whenLabel} is a great time to launch from the State Park Launch Ramp—or the Public Launch Ramp on the Embarcadero for a shorter loop—letting the incoming water push him back south ${limitingTime}.${roughNote}`;
+                    } else {
+                        windowPhrase = `The harbor tide is currently going out${nextTurnTime ? ` toward a ${nextTurnTime} low` : ''}, making Coleman Park the best launch spot ${whenLabel} so the outgoing current carries him smoothly north back to shore ${limitingTime}.${roughNote}`;
+                    }
+                } else if (nextTurnMins !== null && (sun.lastSafeLaunchMins - nextTurnMins) >= 45) {
+                    if (isCurrentTideRising) {
+                        windowPhrase = `The harbor tide is currently rising, though it's nearly at high tide and will turn outgoing around ${nextTurnTime}. Rather than rushing a State Park loop right before the turn, his best move is to wait until about ${nextTurnTime} and launch from Coleman Park, so the outgoing current carries him smoothly north back to shore.${roughNote}`;
+                    } else {
+                        windowPhrase = `The harbor tide is currently going out, though it's nearly at low tide and will turn incoming around ${nextTurnTime}. His best bet is to wait for the turn around ${nextTurnTime} and launch from the State Park Launch Ramp—or the Public Launch Ramp on the Embarcadero—so the rising water helps push him back south.${roughNote}`;
                     }
                 } else {
-                    const risingPlan = getTodayOptimalWindow(today, true);
-                    const risingSpoken = formatSpokenWindow(risingPlan.windowText);
-                    const risingStart = risingSpoken.split(' to ')[0];
-                    if (risingPlan.isNextDay) {
-                        timingFollowup = ` His next opportunity to kayak out of the State Park Launch Ramp or the Public Launch Ramp is ${nextDaySpoken} at ${risingStart} when the tide will be coming in.`;
-                    } else if (risingStart && risingStart.toLowerCase() !== 'now') {
-                        timingFollowup = ` His next opportunity to kayak out of the State Park Launch Ramp or the Public Launch Ramp is later today at ${risingStart} when the tide will be coming in.`;
-                    }
+                    const nextWindow = findNextDryDaylightWindow(Math.min(forecastDays.length - 1, activeDayIdx + 1), 450, 'statepark');
+                    const nextSiteKey = nextWindow.preferredSite || 'statepark';
+                    const nextDayLabel = nextWindow.dayIdx === 1 ? 'tomorrow' : `on ${fullDayName(nextWindow.dayObj.day)}`;
+                    const nextSiteLabel = nextSiteKey === 'coleman'
+                        ? 'Coleman Park on an outgoing tide'
+                        : 'the State Park Launch Ramp or the Public Launch Ramp on a rising tide';
+                    windowPhrase = `The harbor tide is currently ${isCurrentTideRising ? 'rising' : 'going out'}, though with ${nextTurnTime ? `the tide turning at ${nextTurnTime} and ` : ''}sunset at ${sun.sunsetStr}, there isn't enough daylight left for a full tide-assisted loop. His next best launch window is ${nextDayLabel} at ${formatMinutesToTime(nextWindow.startMins)} from ${nextSiteLabel}.${roughNote}`;
                 }
-                windowPhrase = `${departRec}${timingFollowup}${roughNote}`;
             }
 
             const rainyClosings = [
@@ -3278,7 +3281,7 @@
             ];
 
             const flirtyClosings = [
-                `Don't stay out on the water too long, handsome—I'll be waiting right here on the sand to warm you up.`,
+                `Don't stay out on the water too long, handsome—I'll be waiting right here on shore to warm you up.`,
                 `Paddle back to shore quickly, Chris—I have much better plans for us once you're out of that kayak.`,
                 `Enjoy the smooth ride on the bay, babe, because the best part of your day is waiting for you right back home.`,
                 `Try not to distract the sea lions too much out there, Chris—and hurry back to me when you're done.`,
@@ -3287,8 +3290,6 @@
                 `Go catch some smooth water, babe; I'll be right here waiting with a towel and a big smile when you get back.`,
                 `Make sure you wave from the water, Chris—you already know you're my favorite view in Morro Bay.`
             ];
-            const isAfterDark = todayPlan.isAfterDarkToday || !liveTide.isDaylight;
-            const canKayakNow = !activeRain.isRaining && !isAfterDark;
 
             const afterDarkClosings = [
                 `Keep the kayak parked for tonight, Chris—let's save the paddling for daylight and put the rest of this evening to much better use.`,
@@ -3331,7 +3332,8 @@
                 : (isAfterDark
                     ? pickIndieLine(afterDarkIntros, 'indie_last_dark_intro')
                     : pickIndieLine(clearIntros, 'indie_last_clear_intro'));
-            const intro = (aiLines && aiLines.intro && /indie/i.test(aiLines.intro)) ? aiLines.intro : fallbackIntro;
+            const aiIntroValid = aiLines && aiLines.intro && /indie/i.test(aiLines.intro) && !(canKayakNow && /\brack\b/i.test(aiLines.intro));
+            const intro = aiIntroValid ? aiLines.intro : fallbackIntro;
 
             const waterQuips = [
                 `—just cool enough to give him a great excuse to let me warm him up later—`,
@@ -3339,30 +3341,33 @@
                 `—crisp enough to keep him paddling fast back to shore—`,
                 `—classic Morro Bay chill, so don't fall in unless you want me playing lifeguard—`,
                 `—cool and glassy, perfect for a smooth cruise past Morro Rock—`,
-                `—nice and brisk, which means extra hugs are definitely waiting on the beach—`,
+                `—nice and brisk, which means extra hugs are definitely waiting on shore—`,
                 `—chilly enough that he'll deserve a warm welcome when he gets back—`
             ];
             let waterQuip = canKayakNow
                 ? pickIndieLine(waterQuips, 'indie_last_water_quip')
-                : ', ';
+                : ' ';
             if (canKayakNow && aiLines && aiLines.waterQuip && !/wetsuit/i.test(aiLines.waterQuip)) {
-                const q = String(aiLines.waterQuip).trim();
+                const q = String(aiLines.waterQuip).trim().replace(/^[—\-,.\s]+|[—\-,.\s]+$/g, '');
                 if (q.length >= 10) {
-                    waterQuip = (q.startsWith('—') ? '' : '—') + q + (q.endsWith('—') ? '' : '—');
+                    waterQuip = `—${q}—`;
                 }
             }
 
             const effectivePrecipProb = simState.enabled ? activeRain.precipProb : today.precipProb;
-            const rainNote = (!activeRain.isRaining && effectivePrecipProb >= 30)
-                ? ` There is also a ${effectivePrecipProb} percent chance of rain ${isAfterDark ? 'tonight' : 'today'}, so keep an eye on the sky.`
-                : '';
+            let rainNote = '';
+            if (!activeRain.isRaining && effectivePrecipProb >= 70) {
+                rainNote = ` With a ${effectivePrecipProb} percent chance of rain ${isAfterDark ? 'tonight' : 'today'}, he'll want to keep a close eye on the radar and stay ready to head back in.`;
+            } else if (!activeRain.isRaining && effectivePrecipProb >= 30) {
+                rainNote = ` There is also a ${effectivePrecipProb} percent chance of rain ${isAfterDark ? 'tonight' : 'today'}, so keep an eye on the sky.`;
+            }
 
             const windClause = (!rawWind || rawWind === '--' || /n\/a/i.test(rawWind))
                 ? 'and light winds'
                 : `and winds around ${windNow}`;
 
             const timeContext = simState.enabled
-                ? `In this simulated forecast for ${today.day} at ${formatMinutesToTime(nowMins)},`
+                ? `In this simulated forecast for ${fullDayName(today.day)} at ${formatMinutesToTime(nowMins)},`
                 : `Right now,`;
 
             const waveNote = simState.enabled || activeWaveFt >= 5
@@ -3373,7 +3378,7 @@
             if (activeDayIdx === 0 && !liveTide.isBeforeSunrise && (isAfterDark || nowMins >= 16 * 60)) {
                 highLowSentence = `Earlier today, the high reached ${today.high} degrees, and tonight's low will dip to ${today.low}.`;
             } else {
-                highLowSentence = `${activeDayIdx === 0 ? "Today's" : `${today.day}'s`} high will reach ${today.high} degrees, with a low of ${today.low}.`;
+                highLowSentence = `${activeDayIdx === 0 ? "Today's" : `${fullDayName(today.day)}'s`} high will reach ${today.high} degrees, with a low of ${today.low}.`;
             }
 
             const weatherSummary = `${timeContext} it's ${airTemp} ${skyCondition}, with a water temperature of ${waterTemp}${waterQuip}${windClause}${waveNote}. ${highLowSentence}${rainNote}`;
@@ -3383,7 +3388,7 @@
             const isCoolOrBreezy = activeOutfitMode === 'cool' || (!Number.isNaN(parsedAirTemp) && parsedAirTemp < 58) || activeWindMph >= 12;
             const coolWardrobeLines = [
                 `With the chill in the air, I layered up for the cool coastal weather—and Chris, you'll want a warm jacket and long water-resistant pants inside the kayak today.`,
-                `I went with something cozy for the brisk air on the sand, so grab a jacket and long water-resistant pants before you launch from shore.`
+                `I went with something cozy for the brisk air on shore, so grab a jacket and long water-resistant pants before you launch.`
             ];
             const breezyWardrobeLines = [
                 `With a cool breeze on the water, a light jacket or water-resistant pants will help keep you warm out on the bay.`,
@@ -3404,7 +3409,7 @@
                 }
             }
 
-            return `${intro} ${weatherSummary}${wardrobeNote ? ' ' + wardrobeNote : ''} ${tidePhrase} ${windowPhrase} ${closing}`;
+            return `${intro} ${weatherSummary}${wardrobeNote ? ' ' + wardrobeNote : ''} ${windowPhrase} ${closing}`;
         }
 
         function setIndieSourceBadge(mode, detail = '') {
@@ -3656,6 +3661,7 @@
                     waterTemp: getActiveWaterTempStr().replace('°F', ' degrees'),
                     windNow: (document.getElementById('telemetry-wind')?.innerText || 'light winds').trim().replace(/\bmph\b/i, 'miles per hour'),
                     skyCondition: (document.getElementById('telemetry-sky')?.innerText || 'Clear Sky').trim().toLowerCase(),
+                    precipProb: simState.enabled ? activeRain.precipProb : today.precipProb,
                     tideDirection: liveTide.direction,
                     isRaining: activeRain.isRaining,
                     isAfterDark,
