@@ -1198,6 +1198,19 @@
             return t.includes('rain') || t.includes('shower') || t.includes('drizzle') || t.includes('thunder') || t.includes('storm');
         }
 
+        function isLikelyRainText(text, precipProb = 0) {
+            if (!isRainText(text)) return false;
+            if (/\b(chance|isolated|scattered)\b/i.test(text)) {
+                return precipProb >= 50;
+            }
+            return precipProb === 0 || precipProb >= 50;
+        }
+
+        function isHourlyRainy(h) {
+            if (!h) return false;
+            return h.precipMm > 0 || isRainWeatherCode(h.weatherCode) || h.precipProb >= 50 || isLikelyRainText(h.shortForecast, h.precipProb);
+        }
+
         function computeTideWindowsForDay(tides, sun, hourlyList = []) {
             const safeEnd = sun.lastSafeLaunchMins;
             const riseCandidates = [];
@@ -1238,7 +1251,7 @@
                 let penalty = 0;
                 if (w.start >= 750) penalty += 10; // afternoon wind
                 if (hourlyList.length > 0) {
-                    const rainyHrs = hourlyList.filter(h => h.mins >= w.start - 30 && h.mins <= w.end + 30 && (h.precipMm > 0 || isRainWeatherCode(h.weatherCode) || h.precipProb >= 50 || isRainText(h.shortForecast)));
+                    const rainyHrs = hourlyList.filter(h => h.mins >= w.start - 30 && h.mins <= w.end + 30 && isHourlyRainy(h));
                     penalty += rainyHrs.length * 100;
                 }
                 return penalty + w.start * 0.001;
@@ -1424,14 +1437,21 @@
 
             const hourly = dayObj.hourly || [];
             const endMins = startMins + durationMins;
-            const overlapping = hourly.filter(h => h.mins + 60 > startMins && h.mins <= endMins);
+            const isLiveNowDry = !simState.enabled && dayIndex === activeDay && Math.abs(startMins - activeMins) <= 30 && !activeRain.isRaining;
+            const overlapping = hourly.filter(h => {
+                if (isLiveNowDry) {
+                    // Live sensors confirm it is dry right now; only check future hours in the trip window
+                    return h.mins > activeMins && h.mins <= endMins;
+                }
+                return h.mins + 60 > startMins && h.mins <= endMins;
+            });
 
             if (overlapping.length > 0) {
-                let maxProb = 0;
+                let maxProb = isLiveNowDry ? activeRain.precipProb : 0;
                 let rainyHour = null;
                 for (const h of overlapping) {
                     if (h.precipProb > maxProb) maxProb = h.precipProb;
-                    if (h.precipMm > 0 || isRainWeatherCode(h.weatherCode) || h.precipProb >= 50 || isRainText(h.shortForecast)) {
+                    if (isHourlyRainy(h)) {
                         rainyHour = h;
                     }
                 }
@@ -1747,7 +1767,7 @@
 
             // CASE 2: RAINING NOW OR RAIN FORECAST DURING LAUNCH WINDOW
             if (rainCheck.isRainy) {
-                const isLiveRain = (tideSimMode === 'live' && dayIdx === 0) || simState.enabled;
+                const isLiveRain = activeRain.isRaining && ((tideSimMode === 'live' && dayIdx === 0) || simState.enabled);
                 const nextDry = findNextDryDaylightWindow(dayIdx, startMins, currentSite);
                 const nextDayObj = nextDry.dayObj || forecastDays[1] || forecastDays[0];
                 const nextDayLabel = nextDry.dayIdx === 0 ? 'Later Today' : (nextDry.dayIdx === 1 ? `Tomorrow (${nextDayObj.date})` : `${nextDayObj.day} (${nextDayObj.date})`);
@@ -1928,7 +1948,7 @@
                         </span>
                     `;
                 } else if (rainCheck.isRainy) {
-                    const rainTag = isCustomOrSim ? 'Rain • Hold' : 'Raining • Hold';
+                    const rainTag = (isCustomOrSim || !getActiveRainState().isRaining) ? 'Rain • Hold' : 'Raining • Hold';
                     badgeEl.className = "mt-3 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-1 transition-all text-sky-200 bg-sky-950/80 border-sky-400/50 shadow-sm shadow-sky-500/10";
                     badgeEl.innerHTML = `
                         <span>${ruleText}</span>
@@ -2438,7 +2458,7 @@
                         if (typeof pop === 'number' && pop > dw.precipProb) {
                             dw.precipProb = pop;
                         }
-                        if (p.isDaytime && isRainText(p.shortForecast) && !isRainWeatherCode(dw.weatherCode)) {
+                        if (p.isDaytime && isLikelyRainText(p.shortForecast, dw.precipProb) && !isRainWeatherCode(dw.weatherCode)) {
                             dw.weatherCode = p.shortForecast.toLowerCase().includes('thunder') ? 95 : 61;
                             const desc = describeWeatherCode(dw.weatherCode, false);
                             dw.weatherIcon = desc.icon;
