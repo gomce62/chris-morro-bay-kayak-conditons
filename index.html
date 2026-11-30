@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MB Kayak">
+    <meta name="application-name" content="Morro Bay Kayak Forecast for Chris">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
     <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -139,6 +141,10 @@
                 <button onclick="refreshTelemetry()" id="refresh-btn" class="tv-focus flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-teal-300 border border-slate-700 hover:bg-slate-700 transition-all cursor-pointer shadow-sm">
                     <i id="refresh-icon" class="fa-solid fa-rotate"></i>
                     <span id="refresh-text">Refresh Station Data</span>
+                </button>
+                <button onclick="installPwaApp()" id="pwa-install-btn" class="hidden tv-focus items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 hover:bg-emerald-500/30 transition-all cursor-pointer shadow-sm">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Install App</span>
                 </button>
                 <span class="hidden lg:inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-teal-500/10 text-teal-300 border border-teal-500/20">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse mr-2"></span>
@@ -3046,6 +3052,42 @@
             refreshEstuarySnapshot(true);
             discoverLive805EstuaryCameraUrl();
         });
+
+        let deferredInstallPrompt = null;
+
+        function updateInstallButtonVisibility(show) {
+            const btn = document.getElementById('pwa-install-btn');
+            if (!btn) return;
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (show && !isStandalone) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            } else {
+                btn.classList.add('hidden');
+                btn.classList.remove('flex');
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            deferredInstallPrompt = event;
+            updateInstallButtonVisibility(true);
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateInstallButtonVisibility(false);
+        });
+
+        window.installPwaApp = async function() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            try {
+                await deferredInstallPrompt.userChoice;
+            } catch (_) {}
+            deferredInstallPrompt = null;
+            updateInstallButtonVisibility(false);
+        };
 
         if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
             window.addEventListener('load', () => {

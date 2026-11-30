@@ -1,5 +1,6 @@
 {
-  "name": "MB Kayak Conditions",
+  "id": "./",
+  "name": "Morro Bay Kayak Forecast for Chris",
   "short_name": "MB Kayak",
   "description": "Live Morro Bay kayak conditions, tide planner, 805 webcams, and Indie's animated weather briefing.",
   "start_url": "./",
@@ -8,18 +9,31 @@
   "background_color": "#020617",
   "theme_color": "#0f172a",
   "orientation": "any",
+  "categories": ["weather", "sports"],
   "icons": [
     {
       "src": "assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
