@@ -10,7 +10,7 @@ PLATFORM_JAR="$SDK_ROOT/platforms/android-35/android.jar"
 
 BUILD_DIR="/tmp/mbkayak-tv-build"
 KEYSTORE="/tmp/mbkayak-debug.keystore"
-OUT_APK="$REPO_ROOT/downloads/ChrisMorroBayKayakTV-v1.0.0.apk"
+OUT_APK="$REPO_ROOT/downloads/ChrisMorroBayKayakTV-v1.0.1.apk"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$REPO_ROOT/downloads"
@@ -26,8 +26,8 @@ echo "==> Linking resources and generating R.java..."
   --java "$BUILD_DIR/gen" \
   --min-sdk-version 23 \
   --target-sdk-version 35 \
-  --version-code 1 \
-  --version-name "1.0.0" \
+  --version-code 2 \
+  --version-name "1.0.1" \
   "$BUILD_DIR/res.zip"
 
 echo "==> Compiling Java sources..."
