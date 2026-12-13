@@ -10,7 +10,7 @@ PLATFORM_JAR="$SDK_ROOT/platforms/android-35/android.jar"
 
 BUILD_DIR="/tmp/mbkayak-tv-build"
 KEYSTORE="/tmp/mbkayak-debug.keystore"
-OUT_APK="$REPO_ROOT/downloads/ChrisMorroBayKayakTV-v1.0.1.apk"
+OUT_APK="$REPO_ROOT/downloads/ChrisMorroBayKayakTV.apk"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$BUILD_DIR/dex" "$REPO_ROOT/downloads"
